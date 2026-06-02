@@ -892,7 +892,6 @@
 <div class="layout">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>Piccione</h1>
       <div class="header-actions">
         <button
           class="icon-btn"
