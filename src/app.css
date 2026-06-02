@@ -64,12 +64,7 @@ body {
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.sidebar-header h1 {
-  font-size: 18px;
-  font-weight: 600;
+  justify-content: flex-end;
 }
 
 .conversations {
