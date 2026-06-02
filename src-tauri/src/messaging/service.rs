@@ -795,6 +795,22 @@ impl MessagingService {
             let thread = presage::store::Thread::Group(master_key);
             let (last_message, last_timestamp) = get_last_message_info(&store, &thread).await;
 
+            // Skip pure stubs: groups left behind by partial sync with no title,
+            // no members and no history. They'd otherwise render as blank rows.
+            let title = group.title.trim().to_string();
+            if title.is_empty() && group.members.is_empty() && last_message.is_none() {
+                continue;
+            }
+
+            // A group with no title yet (metadata not fully synced) gets a name
+            // derived from its members so it never shows as an empty row —
+            // mirrors Signal's "Alice, Bob, …" fallback.
+            let name = if !title.is_empty() {
+                title
+            } else {
+                group_fallback_name(&store, &group, &self_aci).await
+            };
+
             // Group avatars are cached locally by presage after group sync.
             let avatar_path = match store.group_avatar(master_key).await {
                 Ok(Some(bytes)) => cache_avatar(&avatars_dir, &format!("g-{id}"), "image/jpeg", &bytes),
@@ -803,7 +819,7 @@ impl MessagingService {
 
             conversations.push(Conversation {
                 id,
-                name: group.title,
+                name,
                 last_message,
                 last_timestamp,
                 is_group: true,
@@ -2077,6 +2093,41 @@ async fn get_last_message_info(
 
 /// Async resolution against the presage contact store. "You" for self,
 /// otherwise delegates to [`pick_sender_name`].
+/// Display name for a group whose title hasn't synced yet. Joins up to three
+/// member names (excluding ourselves) — "Alice, Bob, Carol +2" — falling back
+/// to a member count, then a generic label. Never returns an empty string, so
+/// a half-synced group can't render as a blank row.
+async fn group_fallback_name(
+    store: &SqliteStore,
+    group: &presage::model::groups::Group,
+    self_aci: &Option<String>,
+) -> String {
+    let mut names: Vec<String> = Vec::new();
+    for m in &group.members {
+        let uuid = m.aci.service_id_string();
+        if Some(uuid.as_str()) == self_aci.as_deref() {
+            continue;
+        }
+        names.push(resolve_sender_name(store, &uuid, self_aci).await);
+        if names.len() == 3 {
+            break;
+        }
+    }
+    let others = group
+        .members
+        .iter()
+        .filter(|m| Some(m.aci.service_id_string().as_str()) != self_aci.as_deref())
+        .count();
+    if names.is_empty() {
+        return "Nouveau groupe".to_string();
+    }
+    let mut label = names.join(", ");
+    if others > names.len() {
+        label.push_str(&format!(" +{}", others - names.len()));
+    }
+    label
+}
+
 async fn resolve_sender_name(
     store: &SqliteStore,
     sender_uuid_str: &str,

@@ -23,7 +23,7 @@ describe("LinkDevice", () => {
 
   it("renders the welcome screen with French copy", () => {
     render(LinkDevice);
-    expect(screen.getByText("SignalUI")).toBeInTheDocument();
+    expect(screen.getByText("Piccione")).toBeInTheDocument();
     // Subtitle and CTA are now French.
     expect(screen.getByText("Un client Signal léger pour le bureau")).toBeInTheDocument();
     expect(screen.getByText("Lier l'appareil")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("LinkDevice", () => {
     expect(btn.tagName).toBe("BUTTON");
     await fireEvent.click(btn);
     expect(mockInvoke).toHaveBeenCalledWith("start_provisioning", {
-      deviceName: "SignalUI Desktop",
+      deviceName: "Piccione Desktop",
     });
   });
 });
