@@ -172,10 +172,12 @@ body {
 
 .message {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .message.outgoing {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 .bubble {

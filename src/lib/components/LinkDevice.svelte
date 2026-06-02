@@ -2,7 +2,7 @@
   import { provisioningStore } from "../stores/provisioning.svelte";
   import QrCode from "./QrCode.svelte";
 
-  const DEFAULT_DEVICE_NAME = "SignalUI Desktop";
+  const DEFAULT_DEVICE_NAME = "Piccione Desktop";
 
   let started = $state(false);
 
@@ -25,7 +25,7 @@
   <div class="link-content">
     {#if provisioningStore.state.type === "Idle" && !started}
       <div class="welcome">
-        <h1>SignalUI</h1>
+        <h1>Piccione</h1>
         <p class="subtitle">Un client Signal léger pour le bureau</p>
         <button class="primary-btn" onclick={handleLink}>
           Lier l'appareil

@@ -892,7 +892,7 @@
 <div class="layout">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>SignalUI</h1>
+      <h1>Piccione</h1>
       <div class="header-actions">
         <button
           class="icon-btn"
@@ -1160,7 +1160,7 @@
                 <span class="pinned-icon">📌</span>
                 <span class="pinned-text">{pm.body ?? (pm.poll ? "📊 " + pm.poll.question : "📎 pièce jointe")}</span>
               </button>
-              <button class="pinned-x" onclick={() => togglePin(pm)} aria-label="Détacher">&times;</button>
+              <button class="pinned-x" onclick={() => togglePin(pm)} title="Détacher" aria-label="Détacher">&times;</button>
             </div>
           {/each}
         </div>
@@ -1393,7 +1393,7 @@
           {#each pendingFiles as file, i}
             <div class="pending-file">
               <span>{file.split("/").pop()}</span>
-              <button class="remove-file" onclick={() => removePendingFile(i)}>&times;</button>
+              <button class="remove-file" onclick={() => removePendingFile(i)} title="Retirer le fichier" aria-label="Retirer le fichier">&times;</button>
             </div>
           {/each}
         </div>
