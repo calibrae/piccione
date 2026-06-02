@@ -85,7 +85,7 @@ src-tauri/
 
 ### Phase 3 — ship
 - Tauri bundle for macOS, codesign with Developer ID, notarise. App Store submission optional and harder (sandbox would break presage's TLS at minimum — leave it for later).
-- Auto-update via Tauri's updater plugin (not yet wired).
+- Auto-update via Tauri's updater plugin (WIRED — see docs/AUTO-UPDATE.md). Silent check→download→install→relaunch against the latest non-prerelease GitHub release.
 
 ## Tauri commands (current surface)
 

@@ -56,6 +56,7 @@ jobs:
             artifact_glob: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
               src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+              src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
           - name: linux-x64
             runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
@@ -64,6 +65,7 @@ jobs:
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.sig
           - name: windows-x64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
@@ -74,6 +76,7 @@ jobs:
             artifact_glob: |
               src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
               src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+              src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
 
     steps:
       - uses: actions/checkout@v4
@@ -233,10 +236,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build -- --target ${{ matrix.platform.target }} --verbose ${{ matrix.platform.build_flags }}
 
       - name: build (linux/windows)
         if: "!startsWith(matrix.platform.runner, 'macos')"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build -- --target ${{ matrix.platform.target }} --verbose ${{ matrix.platform.build_flags }}
 
       # --- Linux: also produce a tarball of the binary -----------------------
@@ -285,6 +293,59 @@ jobs:
         run: |
           find artifacts -type f -printf '%p  %s bytes\n' | sort
 
+      - name: generate updater manifest (latest.json)
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, re
+
+          tag = os.environ["TAG"]
+          version = tag.lstrip("v")
+          base = f"https://github.com/calibrae/piccione/releases/download/{tag}"
+
+          def find(pattern):
+              hits = glob.glob(f"artifacts/**/{pattern}", recursive=True)
+              return hits[0] if hits else None
+
+          def sig(path):
+              with open(path + ".sig") as f:
+                  return f.read().strip()
+
+          platforms = {}
+
+          # macOS universal: one artifact serves both arches.
+          mac = find("*.app.tar.gz")
+          if mac and os.path.exists(mac + ".sig"):
+              entry = {"signature": sig(mac), "url": f"{base}/{os.path.basename(mac)}"}
+              platforms["darwin-aarch64"] = entry
+              platforms["darwin-x86_64"] = entry
+
+          # Linux AppImage.
+          app = find("*.AppImage")
+          if app and os.path.exists(app + ".sig"):
+              platforms["linux-x86_64"] = {"signature": sig(app), "url": f"{base}/{os.path.basename(app)}"}
+
+          # Windows NSIS installer.
+          exe = find("*-setup.exe")
+          if exe and os.path.exists(exe + ".sig"):
+              platforms["windows-x86_64"] = {"signature": sig(exe), "url": f"{base}/{os.path.basename(exe)}"}
+
+          manifest = {
+              "version": version,
+              "notes": f"Piccione {tag}",
+              "pub_date": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          os.makedirs("artifacts", exist_ok=True)
+          with open("artifacts/latest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          print(json.dumps(manifest, indent=2))
+          if not platforms:
+              raise SystemExit("no signed updater artifacts found — aborting manifest")
+          PY
+
       - name: create release
         uses: softprops/action-gh-release@v2
         with:
@@ -298,6 +359,8 @@ jobs:
             artifacts/**/*.AppImage
             artifacts/**/*.msi
             artifacts/**/*.exe
+            artifacts/**/*.sig
+            artifacts/latest.json
             artifacts/**/piccione-linux-x86_64.tar.gz
           draft: false
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}

@@ -7,6 +7,7 @@
   import ToastContainer from "./lib/components/ToastContainer.svelte";
   import CallOverlay from "./lib/components/CallOverlay.svelte";
   import { callingStore } from "./lib/stores/calling.svelte";
+  import { runAutoUpdate } from "./lib/updater";
 
   let loading = $state(true);
   let teardown: (() => Promise<void>) | null = null;
@@ -18,6 +19,9 @@
     await provisioningStore.checkLinkStatus();
     await callingStore.refresh();
     loading = false;
+    // Fire-and-forget: silently self-update in the background. If an update is
+    // applied the process relaunches; otherwise this resolves to a no-op.
+    void runAutoUpdate();
   });
 
   onDestroy(() => {
