@@ -75,6 +75,8 @@ libsignal-message-backup = { git = "https://github.com/signalapp/libsignal", tag
 # so we can parse backup frames.
 protobuf3 = { package = "protobuf", version = "3", optional = true }
 tauri-plugin-notification = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 [dev-dependencies]
 mockall = "0.13"
