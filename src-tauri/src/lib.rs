@@ -215,8 +215,42 @@ pub fn run() {
             commands::calling::end_call,
             commands::calling::get_call_state,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        // Clean-exit guard. presage-store-sqlite runs SQLite on a pool of
+        // background `sqlx-sqlite-worker` threads. On quit, returning from the
+        // event loop lets libc run atexit / static destructors that tear down
+        // the allocator and runtime out from under any worker still executing a
+        // query — a use-after-free that segfaults during shutdown (observed as a
+        // crash on reboot). We sidestep the race by terminating immediately with
+        // `_exit`, which skips finalization entirely. SQLite is crash-safe, so
+        // this is equivalent to any normal process kill.
+        //
+        // The auto-updater relaunch (`AppHandle::restart`) also routes through
+        // `RunEvent::Exit`, flagged by `RESTART_EXIT_CODE` on the preceding
+        // `ExitRequested`. We must NOT short-circuit that one, or Tauri never
+        // spawns the new instance — so we only hard-exit on a genuine quit.
+        .run(move |_app_handle, event| {
+            use tauri::RunEvent;
+            // Set when a restart (updater relaunch) is in flight.
+            static IS_RESTART: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            match event {
+                RunEvent::ExitRequested { code: Some(c), .. }
+                    if c == tauri::RESTART_EXIT_CODE =>
+                {
+                    IS_RESTART.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                RunEvent::Exit => {
+                    if !IS_RESTART.load(std::sync::atomic::Ordering::SeqCst) {
+                        // SAFETY: immediate termination; no Rust state is touched
+                        // afterwards. Avoids the destructor/worker-thread race.
+                        unsafe { libc::_exit(0) };
+                    }
+                }
+                _ => {}
+            }
+        });
 }
 
 #[cfg(test)]
