@@ -4276,6 +4276,7 @@ dependencies = [
  "futures",
  "hex",
  "image",
+ "libc",
  "libsignal-message-backup",
  "log",
  "mimalloc",
